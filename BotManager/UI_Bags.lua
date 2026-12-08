@@ -9,10 +9,12 @@ BG.Bags = Bags
 local SLOT = 32
 local GAP = 3
 local PER_ROW = 16
+local VENDOR_CHECK = 5   -- segundos entre checagens de vendedor perto do bot
 local BANK_PER_ROW = 9    -- visão do banco: bolsas e banco lado a lado, 9 por linha cada
 
 Bags.data = {}       -- bot (minúsculo) -> resultado do GET INVENTORY_EXACT
 Bags.bank = { bank = {}, guild = {} }   -- origem -> bot (minúsculo) -> { items, err, canWithdraw, remaining }
+Bags.vendorNear = {}   -- bot (minúsculo) -> true quando o bridge achou um vendedor perto do bot
 Bags.source = "bank"   -- lado direito da visão do banco: "bank" (banco do bot) ou "guild" (banco da guilda)
 Bags.mode = "bags"   -- "bags" ou "bank" (bolsas e banco lado a lado)
 local panel
@@ -45,6 +47,24 @@ end
 -- ---------------------------------------------------------------------------
 -- Leitura
 -- ---------------------------------------------------------------------------
+-- Pergunta ao bridge (sem mensagem) se há vendedor perto do bot; perto de um vendedor,
+-- o clique esquerdo na bolsa vende, como no banco o clique guarda.
+function Bags.CheckVendor(bot)
+    bot = bot or BG.selectedBot
+    if not bot then
+        return
+    end
+    BG.Comm.CheckVendor(bot, function(near)
+        if near == nil then
+            return
+        end
+        if (Bags.vendorNear[key(bot)] or false) ~= near then
+            Bags.vendorNear[key(bot)] = near
+            Bags.Draw()
+        end
+    end)
+end
+
 function Bags.Refresh(bot, quiet)
     bot = bot or BG.selectedBot
     if not bot then
@@ -67,6 +87,7 @@ function Bags.Refresh(bot, quiet)
             BG.SetStatus(L("%s's bags: %d items.", bot, #result.items), "ok")
         end
     end)
+    Bags.CheckVendor(bot)   -- depois da bolsa na fila, para não atrasá-la
 end
 
 function Bags.Get(bot)
@@ -194,6 +215,24 @@ function Bags.Withdraw(bot, it, source)
     end
 end
 
+-- Vende a pilha inteira (clique esquerdo perto de vendedor). Épico ou melhor pede confirmação.
+function Bags.Sell(bot, it)
+    local function sell()
+        BG.Comm.RunItem("ITEM_SELL", bot, { it.bag, it.slot, it.itemId, it.count }, function(ok, reason)
+            if reason == "VENDOR_NOT_FOUND" then
+                Bags.vendorNear[key(bot)] = false
+            end
+            afterAction(bot, L("Sold."))(ok, reason)
+        end)
+    end
+    local _, _, quality = GetItemInfo(it.itemId)
+    if quality and quality >= 4 then
+        UI.Confirm(L("Sell %s (x%d)?", itemLabel(it.itemId), it.count), sell)
+    else
+        sell()
+    end
+end
+
 function Bags.Move(bot, from, toBag, toSlot)
     local result = Bags.Get(bot)
     local dest = result and itemAt(result, toBag, toSlot)
@@ -281,6 +320,11 @@ local function onSlotClick(self, button)
         end
         return
     end
+    -- perto de vendedor: clique vende; Ctrl+clique continua movendo
+    if it and not picked and Bags.vendorNear[key(bot)] and not IsControlKeyDown() then
+        Bags.Sell(bot, it)
+        return
+    end
     if picked then
         local from = picked
         clearPick()
@@ -323,6 +367,8 @@ local function onBankClick(self, button)
     end
     Bags.Withdraw(bot, it)
 end
+
+Bags._onSlotClick = onSlotClick   -- usado pelos testes
 
 local function onEquipClick(self, button)
     local bot = BG.selectedBot
@@ -534,7 +580,11 @@ function Bags.Draw()
     else
         panel.sourceButton:Hide()
         panel.hint:SetPoint("LEFT", panel.bankButton, "RIGHT", 10, 0)
-        panel.hint:SetText(L("Click: move  |  Right-click: actions  |  Shift: link"))
+        if bot and Bags.vendorNear[key(bot)] then
+            panel.hint:SetText("|cff66ff66" .. L("Vendor near the bot:") .. "|r " .. L("click sells  |  Ctrl-click: move"))
+        else
+            panel.hint:SetText(L("Click: move  |  Right-click: actions  |  Shift: link"))
+        end
     end
     for i = labelsUsed + 1, #bagLabels do
         bagLabels[i]:Hide()
@@ -655,6 +705,16 @@ local function create(p)
     p.empty:SetPoint("TOPLEFT", 0, -4)
 
     p:SetScript("OnShow", Bags.Draw)
+
+    -- o bot anda: confere o vendedor a cada 5 s enquanto a aba Bolsa está aberta
+    local elapsed = 0
+    p:SetScript("OnUpdate", function(_, dt)
+        elapsed = elapsed + dt
+        if elapsed >= VENDOR_CHECK and BG.selectedBot and Bags.mode == "bags" then
+            elapsed = 0
+            Bags.CheckVendor(BG.selectedBot)
+        end
+    end)
 end
 
 local function onShow(bot)
@@ -675,6 +735,20 @@ BG.RegisterEvent("TRADE_CLOSED", function()
     if bot and Bags.Get(bot) then
         BG.After(1.0, function()
             Bags.Refresh(bot, true)
+        end)
+    end
+end)
+
+-- Você abriu/fechou um vendedor: confere na hora se o bot também está perto de um.
+BG.RegisterEvent("MERCHANT_SHOW", function()
+    if BG.selectedBot then
+        Bags.CheckVendor(BG.selectedBot)
+    end
+end)
+BG.RegisterEvent("MERCHANT_CLOSED", function()
+    if BG.selectedBot then
+        BG.After(1.0, function()
+            Bags.CheckVendor(BG.selectedBot)
         end)
     end
 end)

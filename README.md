@@ -113,12 +113,19 @@ Shows the bot's bags exactly as the server has them, slot by slot, and its equip
 | **Sell greys** | Sells every grey item. Needs a vendor near the bot. |
 | **Bank** | Switches to the bank view: the bot's bags on the left, its bank on the right (button **Bags** goes back). |
 | Click an item, then a slot | Moves the item (or swaps with the item in that slot). Right-click cancels. |
+| Click an item **with a vendor near the bot** | **Sells** it (the whole stack). The hint at the top turns green: *Vendor near the bot*. Ctrl-click still moves. Epic items and better ask first. |
 | Right-click an item | Menu: **Equip**, **Use**, **Sell**, **Put in the bank**, **Put in the guild bank**, **Put in trade with me**, **Disenchant**, **Enchant this item**, **Destroy** (asks first). |
 | Shift-click an item | Puts its link in the chat box. |
 | Right-click equipment | **Unequip** or **Enchant this item**. |
 
 The bags are read automatically when you open the tab, after every action, and when a trade with the
 bot closes (so items you traded away disappear by themselves).
+
+**Selling by click.** The addon asks the bridge, silently, whether the bot is next to a vendor:
+when the tab opens, after every refresh, every 5 seconds while the tab is open, and when you open or
+close a vendor window. While it is, a left click on a bag item sells it, the same way a click stores
+items in the bank view. If the bot walks away, the next sale says "no vendor near the bot" and clicks
+go back to moving items.
 
 **Bank (inside the Bags tab).** The **bot** has to be near a banker (it does not matter where you are).
 Click **Bank**:

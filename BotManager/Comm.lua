@@ -321,6 +321,34 @@ function Comm.GetBank(bot, onDone, guild)
     })
 end
 
+-- O bot está perto de um vendedor? Usa a lista de recompra do bridge, que responde
+-- BUYBACK_END = bot~token~OK|ERR~motivo~quantidade (ERR VENDOR_NOT_FOUND quando não há vendedor).
+-- onDone(near): true/false; nil quando não deu para saber (erro, tempo esgotado).
+function Comm.CheckVendor(bot, onDone)
+    return Comm.Request(function(token)
+        return "GET~BUYBACK~" .. bot .. "~" .. token
+    end, {
+        done = { BUYBACK_END = true },
+        onDone = function(req, err)
+            local near
+            for _, line in ipairs(req.lines) do
+                if line.opcode == "BUYBACK_END" then
+                    local f = line.fields
+                    if f[3] == "OK" then
+                        near = true
+                    elseif D(f[4] or "") == "VENDOR_NOT_FOUND" then
+                        near = false
+                    end
+                end
+            end
+            if err then
+                near = nil
+            end
+            onDone(near)
+        end,
+    })
+end
+
 -- Builds prontos da classe e spec atual.
 function Comm.GetTalentSpecs(bot, onDone)
     return Comm.Request(function(token)
