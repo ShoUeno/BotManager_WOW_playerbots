@@ -3,7 +3,7 @@
 **Bot Manager** is a World of Warcraft **3.3.5a (Wrath of the Lich King)** addon for managing
 [mod-playerbots](https://github.com/mod-playerbots/mod-playerbots) bots on an AzerothCore server.
 It puts everything you manage outside combat in one window: bags, equipment, talents, professions,
-spells and enchanting.
+spells, enchanting, trainers and vendors.
 
 It does **management only**. Combat, movement, strategies and bot control stay with
 [MultiBot](https://github.com/Wishmaster117/MultiBot) or plain chat commands. The two addons run
@@ -12,7 +12,7 @@ side by side.
 The interface is in **English** by default, with a **Portuguese (Brazil)** translation
 (Options → Language).
 
-> Version 0.1.0. Built and tested against mod-multibot-bridge at commit `9f0e8ba`.
+> Version 0.2.0. Built and tested against mod-multibot-bridge at commit `9f0e8ba`.
 > Every flow passes an offline simulation; in-game testing is ongoing. Please open an issue with the
 > error text (Swatter/BugSack) if something breaks.
 
@@ -31,6 +31,7 @@ The interface is in **English** by default, with a **Portuguese (Brazil)** trans
   - [Enchanting](#enchanting)
   - [Professions](#professions)
   - [Spells](#spells)
+  - [NPC (trainers and vendors)](#npc-trainers-and-vendors)
   - [Status](#status)
 - [Options, language and commands](#options-language-and-commands)
 - [FAQ](#faq)
@@ -52,8 +53,8 @@ structured data (exact bag slots, item ids, recipes with materials, talent build
 failure reason). Every request gets its own answer, so the window always shows what the server says,
 and every action reports whether it worked and why not.
 
-Chat commands are used only where the bridge has no request (disenchanting), and those replies are
-hidden from your chat.
+Chat commands are used only where the bridge has no request (disenchanting and buying from vendors),
+and those replies are hidden from your chat.
 
 ## Requirements
 
@@ -161,11 +162,12 @@ ends the queue. The bot needs the Enchanting skill.
 | Recipes | Click a profession: its recipes, how many the bot can make now, and the materials (green = has). |
 | Search / "only what can be made" | Filters the list. |
 | Click a recipe | Crafts the amount in **Qty** (Shift-click: as many as possible). One at a time; **Stop** interrupts. |
-| **My target's trainer** | Target a profession trainer NPC near the bot, click: lists what the bot can learn and the cost. Click one to learn it, or **Learn all**. |
 | **Unlearn** | Removes the selected profession and all its recipes (asks first, cannot be undone). See the FAQ: it needs a GM account. |
 
 When crafting ends (finished, failed or stopped), the profession level, the recipe counts and the
 bags are read again automatically.
+
+To learn new recipes or ranks, use the **NPC** tab (trainer).
 
 Enchanting recipes that go on an item are applied from the **Enchanting** tab.
 Gathering professions (Herbalism, Mining, Skinning, Fishing) have no recipes; their level is shown.
@@ -178,6 +180,34 @@ The bot's spellbook (profession spells are not listed).
 - **Right-click**: **ignore** the spell (the bot stops using it on its own in combat) or allow it again.
   Ignored spells are grey.
 - Search, **highest rank only** (on by default) and **ignored only** filters.
+
+### NPC (trainers and vendors)
+
+Everything in this tab works with the NPC **you** target or talk to, with the bot standing next to it.
+
+**Trainer** (class spells and professions alike)
+
+1. Go to a trainer that can teach the bot: a trainer of the **bot's class** for spells, or a profession
+   trainer for recipes and ranks.
+2. Target the trainer yourself (click it). The bridge uses *your* target, not the bot's.
+3. Click **Trainer**. The list shows what the bot can learn now and the cost (red = the bot cannot pay).
+4. Click a spell to learn it, or **Learn all**. The bot pays with its own money.
+
+Afterwards the trainer list, the bot's skills, the Spells tab and the money in Status are read again.
+
+**Vendor** (buying items for the bot)
+
+1. Walk to the vendor with the bot following you and **open the vendor window** (talk to it).
+   The tab switches to **Vendor** and lists the vendor's items with their price.
+2. Set **Times** (how many purchases, 1–20; one purchase is one vendor stack, e.g. 200 arrows) and click an item.
+   Purchases of more than one, of 1 gold or more, or paid in tokens/honor ask for confirmation.
+3. The bot buys with **its own money**, one purchase at a time; **Stop** interrupts. The bags are read
+   again at the end.
+
+**Buy useful** lets playerbots choose (`b vendor`): gear upgrades for the bot, ammo and consumables.
+
+The bot buys from a vendor within its own interaction range (about 5 yards). If it answers that nobody
+sells the item nearby, move closer to the vendor so the bot stands next to it.
 
 ### Status
 
@@ -248,9 +278,17 @@ the profession, its recipes, and frees the profession slot. **Your account must 
 The command is sent as a whisper to yourself, so if your account is not GM nothing is said in public
 chat and the addon tells you the profession is still there.
 
-**How does the trainer work?**
-Target the trainer NPC yourself (the bridge uses *your* target), with the bot near it, then click
-**My target's trainer**.
+**How do I make the bot learn spells or profession ranks?**
+**NPC** tab → target the trainer yourself (a trainer of the bot's class for spells, a profession trainer
+for recipes), with the bot near it → **Trainer** → click a spell or **Learn all**. Errors are explained in
+the status line: "this trainer does not teach this bot" means a wrong class or profession,
+"the bot does not have enough money" is clear, and "your target changed" means you clicked another NPC
+in between (click Trainer again).
+
+**How do I buy items for the bot?**
+**NPC** tab → talk to the vendor (open its window) with the bot next to you → click the item.
+The bot pays. Buying goes through a whisper (`b <item link>`), because the bridge has no buy request;
+playerbots buys from a vendor within ~5 yards of the bot.
 
 **Does it replace MultiBot?**
 No. Bot Manager covers management; MultiBot covers combat, strategies, formations and control.
@@ -269,8 +307,10 @@ Bot Manager has to be checked again (MultiBot has the same dependency).
   own token (prefix `BMt`), and only answers with that token are read, so MultiBot's traffic is ignored.
   Requests are queued (one every 0.25 s) and time out after a few seconds with a clear message.
 - **Inspection:** talents and equipment come from the game's own inspect API.
-- **Whispers:** only for disenchanting (`cast <Disenchant link> <item link>`). Bot replies to these
-  whispers are hidden from your chat for a few seconds.
+- **Whispers:** only for disenchanting (`cast <Disenchant link> <item link>`) and buying
+  (`b <item link>`, `b vendor`). Bot replies to these whispers are hidden from your chat for a few
+  seconds; the addon reads them to know whether it worked.
+- **Vendor list:** read from your own open vendor window (client merchant API).
 - **GM command:** only for **Unlearn** (`.player unlearn`).
 - **Saved settings:** `BotManagerDB` (window position, language, minimap button, talent tree cache).
 

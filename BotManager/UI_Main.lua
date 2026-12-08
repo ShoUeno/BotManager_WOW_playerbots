@@ -366,7 +366,7 @@ local function createFrame()
     local prev
     for _, key in ipairs(UI.tabOrder) do
         local t = UI.tabs[key]
-        t.button = UI.Button(frame, L(t.label), 100, 22)
+        t.button = UI.Button(frame, L(t.label), 94, 22)
         if prev then
             t.button:SetPoint("LEFT", prev, "RIGHT", 4, 0)
         else

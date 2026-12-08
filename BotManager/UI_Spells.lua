@@ -20,19 +20,23 @@ local function rankNumber(rank)
     return tonumber(string.match(rank or "", "(%d+)")) or 0
 end
 
-function Spells.Refresh(bot)
+function Spells.Refresh(bot, quiet)
     bot = bot or BG.selectedBot
     if not bot then
         return
     end
-    BG.SetStatus(L("Reading %s's spells...", bot), "info")
+    if not quiet then
+        BG.SetStatus(L("Reading %s's spells...", bot), "info")
+    end
     BG.Comm.GetSpellbook(bot, function(spells, err)
         if err then
             BG.SetStatus(L("Spells: %s", Data.Reason(err)), "err")
             return
         end
         Spells.list[key(bot)] = spells
-        BG.SetStatus(L("%d spells.", #spells), "ok")
+        if not quiet then
+            BG.SetStatus(L("%d spells.", #spells), "ok")
+        end
         Spells.Draw()
     end)
 end

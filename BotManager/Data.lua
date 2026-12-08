@@ -143,6 +143,13 @@ Data.REASONS = {
     SPEC_NOT_FOUND = "preset build not found",
     DUAL_SPEC_LEVEL = "level too low for the second spec",
     BAD_VERSION = "protocol version differs from the server",
+    NO_TRAINER_TARGET = "target a trainer NPC near the bot",
+    NO_TRAINER = "your target is not a trainer",
+    TRAINER_CHANGED = "your target changed; click Trainer again",
+    INVALID_TRAINER = "this trainer does not teach this bot (wrong class or profession)",
+    TOO_EXPENSIVE = "the bot does not have enough money",
+    NO_MATCHING_SPELL = "the trainer does not offer that spell to this bot anymore",
+    NO_SPELL = "spell not found",
     UNKNOWN_GET = "the server does not know this request",
     UNKNOWN_RUN = "the server does not know this request",
 }

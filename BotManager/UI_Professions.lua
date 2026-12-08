@@ -13,7 +13,6 @@ local LEFT_W = 220
 local panel
 Prof.skills = {}     -- bot -> lista de perícias (compartilhada com a aba Status)
 Prof.recipes = {}    -- bot -> skillId -> receitas
-Prof.trainer = {}    -- bot -> resultado do treinador
 Prof.selected = {}   -- bot -> skillId escolhido
 Prof.mode = "recipes"
 local craftQueue
@@ -187,50 +186,6 @@ local function onRecipeClick(r)
 end
 
 -- ---------------------------------------------------------------------------
--- Treinador
--- ---------------------------------------------------------------------------
-function Prof.LoadTrainer(bot)
-    BG.SetStatus(L("Reading your target's trainer..."), "info")
-    BG.Comm.GetTrainer(bot, function(result, err)
-        if err then
-            local msg = err
-            if err == "NO_TRAINER_TARGET" then
-                msg = L("target a trainer NPC near the bot")
-            elseif err == "NO_TRAINER" then
-                msg = L("your target is not a trainer")
-            end
-            BG.SetStatus(L("Trainer: %s", Data.Reason(msg)), "err")
-            return
-        end
-        Prof.trainer[key(bot)] = result
-        Prof.mode = "trainer"
-        local total = 0
-        for _, s in ipairs(result.spells) do
-            total = total + s.cost
-        end
-        BG.SetStatus(L("%s: %d to learn, total %s.", result.name ~= "" and result.name or L("Trainer"),
-            #result.spells, GetCoinTextureString and GetCoinTextureString(total) or (total .. "c")), "ok")
-        Prof.Draw()
-    end)
-end
-
-local function learn(bot, spellId)
-    local t = Prof.trainer[key(bot)]
-    if not t then
-        return
-    end
-    BG.Comm.TrainerLearn(bot, t.entry, spellId, function(ok, reason, learned)
-        if ok then
-            BG.SetStatus(L("Learned %d.", learned or 0), "ok")
-        else
-            BG.SetStatus(L("Trainer: %s", Data.Reason(reason)), "err")
-        end
-        Prof.LoadTrainer(bot)
-        Prof.LoadSkills(bot)
-    end)
-end
-
--- ---------------------------------------------------------------------------
 -- Desaprender (comando GM do core; nem o bridge nem o playerbots têm isso)
 -- ---------------------------------------------------------------------------
 local function findSkill(bot, skillId)
@@ -330,15 +285,7 @@ function Prof.Draw()
     panel.noProf:SetText((bot and Prof.skills[key(bot)] and #list == 0) and L("The bot has no professions.") or "")
 
     local rows = {}
-    if Prof.mode == "trainer" then
-        local t = bot and Prof.trainer[key(bot)]
-        panel.listTitle:SetText(t and L("Trainer: %s  (click to learn)", t.name ~= "" and t.name or "?") or L("Trainer"))
-        for _, s in ipairs(t and t.spells or {}) do
-            rows[#rows + 1] = { kind = "trainer", data = s }
-        end
-        panel.learnAll:Show()
-    else
-        panel.learnAll:Hide()
+    do
         local recipes = bot and sel and Prof.recipes[key(bot)] and Prof.recipes[key(bot)][sel]
         local filter = string.lower(panel.search:GetText() or "")
         local onlyCraftable = panel.onlyCraftable:GetChecked()
@@ -378,13 +325,6 @@ function Prof.Draw()
             row.text:SetText(string.format("%s%s|r  %s  %s", color, recipeLabel(r),
                 r.craftable > 0 and ("|cffffffff(" .. r.craftable .. ")|r") or "", matsText(r)))
             row:Show()
-        else
-            local s = item.data
-            local name, rank, icon = GetSpellInfo(s.spellId)
-            row.icon:SetTexture(icon)
-            row.text:SetText(string.format("%s%s %s  %s", s.canAfford and "|cffffffff" or "|cffff6666",
-                name or ("#" .. s.spellId), rank or "", GetCoinTextureString and GetCoinTextureString(s.cost) or s.cost))
-            row:Show()
         end
     end
     if craftQueue then
@@ -404,23 +344,9 @@ local function create(p)
         Prof.Refresh()
     end)
 
-    local trainer = UI.Button(p, L("My target's trainer"), 160)
-    trainer:SetPoint("LEFT", refresh, "RIGHT", 4, 0)
-    trainer:SetScript("OnClick", function()
-        if BG.selectedBot then
-            Prof.LoadTrainer(BG.selectedBot)
-        end
-    end)
-
-    local recipesBtn = UI.Button(p, L("Recipes"), 90)
-    recipesBtn:SetPoint("LEFT", trainer, "RIGHT", 4, 0)
-    recipesBtn:SetScript("OnClick", function()
-        Prof.mode = "recipes"
-        Prof.Draw()
-    end)
 
     local unlearn = UI.Button(p, L("Unlearn"), 100)
-    unlearn:SetPoint("LEFT", recipesBtn, "RIGHT", 16, 0)
+    unlearn:SetPoint("LEFT", refresh, "RIGHT", 16, 0)
     unlearn:SetScript("OnClick", function()
         local bot = BG.selectedBot
         if bot then
@@ -555,8 +481,6 @@ local function create(p)
             end
             if item.kind == "recipe" then
                 onRecipeClick(item.data)
-            elseif BG.selectedBot then
-                learn(BG.selectedBot, item.data.spellId)
             end
         end)
         row:SetScript("OnEnter", function(self)
@@ -575,15 +499,6 @@ local function create(p)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p.rows[i] = row
     end
-
-    p.learnAll = UI.Button(p, L("Learn all"), 110)
-    p.learnAll:SetPoint("RIGHT", qtyLabel, "LEFT", -12, 0)
-    p.learnAll:SetScript("OnClick", function()
-        if BG.selectedBot then
-            learn(BG.selectedBot, "ALL")
-        end
-    end)
-    p.learnAll:Hide()
 
     p:SetScript("OnShow", Prof.Draw)
 end
