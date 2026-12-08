@@ -245,6 +245,7 @@ local itemReply = {
     ITEM_SELL = "INVENTORY_ITEM_SELL",
     ITEM_TRADE = "INVENTORY_ITEM_TRADE",
     ITEM_ACTION = "INVENTORY_ITEM_ACTION",
+    ITEM_DEPOSIT_EXACT = "ITEM_DEPOSIT_EXACT",
 }
 
 -- Posição do OK/ERR na resposta: quase todas são bot~token~OK~motivo;
@@ -278,6 +279,37 @@ function Comm.RunItem(kind, bot, args, onDone)
             if onDone then
                 onDone(ok and not err, err or reason)
             end
+        end,
+    })
+end
+
+-- Banco do bot (precisa de um banqueiro perto do BOT). O bridge manda o banco agrupado por item:
+-- BANK_ITEM = bot~token~link (link no formato do playerbots: "|c..|Hitem:ID:..|h[Nome]|h|rxN (soulbound)").
+-- onDone(items, err): items = { { itemId, count, soulbound }, ... }
+function Comm.GetBank(bot, onDone)
+    return Comm.Request(function(token)
+        return "GET~BANK~" .. bot .. "~" .. token
+    end, {
+        done = { BANK_END = true },
+        onDone = function(req, err)
+            local items = {}
+            for _, line in ipairs(req.lines) do
+                local f = line.fields
+                if line.opcode == "BANK_ITEM" then
+                    local text = D(f[3] or "")
+                    local itemId = tonumber(string.match(text, "item:(%d+)"))
+                    if itemId then
+                        items[#items + 1] = {
+                            itemId = itemId,
+                            count = tonumber(string.match(text, "|h|rx(%d+)")) or 1,
+                            soulbound = string.find(text, "(soulbound)", 1, true) ~= nil,
+                        }
+                    end
+                elseif line.opcode == "BANK_ERROR" then
+                    err = err or D(f[3] or "")
+                end
+            end
+            onDone(items, err)
         end,
     })
 end

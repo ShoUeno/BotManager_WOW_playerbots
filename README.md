@@ -111,13 +111,27 @@ Shows the bot's bags exactly as the server has them, slot by slot, and its equip
 | **Refresh** | Reads the bot's bags through the bridge. |
 | **Read equipment** | Inspects the bot through the game to show what it has equipped (needs the bot within ~28 yards). |
 | **Sell greys** | Sells every grey item. Needs a vendor near the bot. |
+| **Bank** | Switches to the bank view: the bot's bags on the left, its bank on the right (button **Bags** goes back). |
 | Click an item, then a slot | Moves the item (or swaps with the item in that slot). Right-click cancels. |
-| Right-click an item | Menu: **Equip**, **Use**, **Sell**, **Put in trade with me**, **Disenchant**, **Enchant this item**, **Destroy** (asks first). |
+| Right-click an item | Menu: **Equip**, **Use**, **Sell**, **Put in the bank**, **Put in trade with me**, **Disenchant**, **Enchant this item**, **Destroy** (asks first). |
 | Shift-click an item | Puts its link in the chat box. |
 | Right-click equipment | **Unequip** or **Enchant this item**. |
 
 The bags are read automatically when you open the tab, after every action, and when a trade with the
 bot closes (so items you traded away disappear by themselves).
+
+**Bank (inside the Bags tab).** The **bot** has to be near a banker (it does not matter where you are).
+Click **Bank**:
+
+| In the bank view | What it does |
+|---|---|
+| Click an item in the bags (left) | Puts that exact stack in the bank. |
+| Click an item in the bank (right) | Takes **all** units of that item out of the bank. Right-click shows the same as a menu. |
+| **Refresh** | Reads the bags and the bank again. |
+
+The bridge sends the bank grouped by item (for example *Linen Cloth x40*), not slot by slot, so
+withdrawing works per item. Bags and bank are read again after every deposit or withdrawal. If the
+bot is not near a banker, the bank side says so in red.
 
 ### Talents
 

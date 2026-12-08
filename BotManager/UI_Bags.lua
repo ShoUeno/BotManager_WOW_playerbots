@@ -9,10 +9,14 @@ BG.Bags = Bags
 local SLOT = 32
 local GAP = 3
 local PER_ROW = 16
+local BANK_PER_ROW = 9    -- visão do banco: bolsas e banco lado a lado, 9 por linha cada
 
 Bags.data = {}       -- bot (minúsculo) -> resultado do GET INVENTORY_EXACT
+Bags.bank = {}       -- bot (minúsculo) -> { items = {...}, err = motivo }
+Bags.mode = "bags"   -- "bags" ou "bank" (bolsas e banco lado a lado)
 local panel
 local slotButtons = {}
+local bankButtons = {}
 local bagLabels = {}
 local equipButtons = {}
 local picked         -- item escolhido para mover: { bag, slot, itemId, count, button }
@@ -78,14 +82,41 @@ function Bags.ReadGear(bot)
     end)
 end
 
--- Atualizar = bolsas (bridge) + equipamento (inspeção).
+-- Banco: o bridge só responde se o BOT estiver perto de um banqueiro.
+function Bags.RefreshBank(bot, quiet)
+    bot = bot or BG.selectedBot
+    if not bot then
+        return
+    end
+    if not quiet then
+        BG.SetStatus(L("Reading %s's bank...", bot), "info")
+    end
+    BG.Comm.GetBank(bot, function(items, err)
+        Bags.bank[key(bot)] = { items = items, err = err }
+        for _, it in ipairs(items) do
+            BG.QueryItem(it.itemId)
+        end
+        if err then
+            BG.SetStatus(L("Bank: %s", Data.Reason(err)), "err")
+        elseif not quiet then
+            BG.SetStatus(L("%s's bank: %d kinds of item.", bot, #items), "ok")
+        end
+        Bags.Draw()
+    end)
+end
+
+-- Atualizar = bolsas (bridge) + equipamento (inspeção), ou bolsas + banco na visão do banco.
 function Bags.RefreshAll(bot)
     bot = bot or BG.selectedBot
     if not bot then
         return
     end
     Bags.Refresh(bot)
-    Bags.ReadGear(bot)
+    if Bags.mode == "bank" then
+        Bags.RefreshBank(bot, true)
+    else
+        Bags.ReadGear(bot)
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -108,6 +139,31 @@ end
 local function itemLabel(itemId)
     local link = BG.ItemDisplay(itemId)
     return link or (L("item %d", itemId))
+end
+
+-- Depois de guardar/retirar: relê bolsas e banco.
+local function afterBank(bot, okText)
+    return function(ok, reason)
+        BG.ReportResult(okText, ok, reason)
+        BG.After(0.4, function()
+            Bags.Refresh(bot, true)
+            Bags.RefreshBank(bot, true)
+        end)
+    end
+end
+
+-- Guarda exatamente esta pilha (posição da bolsa) no banco do bot.
+function Bags.Deposit(bot, it)
+    BG.SetStatus(L("Putting %s in the bank...", itemLabel(it.itemId)), "info")
+    BG.Comm.RunItem("ITEM_DEPOSIT_EXACT", bot, { "BANK_DEPOSIT", it.bag, it.slot, it.itemId, it.count },
+        afterBank(bot, L("Put in the bank.")))
+end
+
+-- Retira do banco todas as unidades deste item (o bridge agrupa o banco por item).
+function Bags.Withdraw(bot, it)
+    BG.SetStatus(L("Taking %s from the bank...", itemLabel(it.itemId)), "info")
+    BG.Comm.RunItem("ITEM_ACTION", bot, { "BANK_WITHDRAW", it.itemId, 0 },
+        afterBank(bot, L("Taken from the bank.")))
 end
 
 function Bags.Move(bot, from, toBag, toSlot)
@@ -133,6 +189,9 @@ local function itemMenu(bot, it)
         { text = L("Sell (needs a vendor near the bot)"), notCheckable = true, func = function()
             BG.Comm.RunItem("ITEM_SELL", bot, { it.bag, it.slot, it.itemId, it.count },
                 afterAction(bot, L("Sold.")))
+        end },
+        { text = L("Put in the bank (banker near the bot)"), notCheckable = true, func = function()
+            Bags.Deposit(bot, it)
         end },
         { text = L("Put in trade with me"), notCheckable = true, func = function()
             if not (TradeFrame and TradeFrame:IsShown()) then
@@ -185,6 +244,12 @@ local function onSlotClick(self, button)
         end
         return
     end
+    if Bags.mode == "bank" then
+        if it then
+            Bags.Deposit(bot, it)
+        end
+        return
+    end
     if picked then
         local from = picked
         clearPick()
@@ -199,6 +264,32 @@ local function onSlotClick(self, button)
         self.mark:Show()
         BG.SetStatus(L("Click the destination slot (right-click cancels)."), "info")
     end
+end
+
+local function onBankClick(self, button)
+    local bot = BG.selectedBot
+    local it = self.item
+    if not bot or not it then
+        return
+    end
+    if IsShiftKeyDown() then
+        local link = BG.ItemDisplay(it.itemId)
+        if link then
+            ChatEdit_InsertLink(link)
+        end
+        return
+    end
+    if button == "RightButton" then
+        UI.Menu({
+            { text = itemLabel(it.itemId), isTitle = true, notCheckable = true },
+            { text = L("Take from the bank (all %d)", it.count), notCheckable = true, func = function()
+                Bags.Withdraw(bot, it)
+            end },
+            { text = CANCEL, notCheckable = true },
+        })
+        return
+    end
+    Bags.Withdraw(bot, it)
 end
 
 local function onEquipClick(self, button)
@@ -249,6 +340,23 @@ local function getSlotButton(i)
     return b
 end
 
+local function getBankButton(i)
+    local b = bankButtons[i]
+    if not b then
+        b = UI.ItemButton(panel.bagArea, SLOT)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", onBankClick)
+        b:SetScript("OnEnter", function(self)
+            if self.item then
+                UI.ShowItemTooltip(self, self.item.itemId)
+            end
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        bankButtons[i] = b
+    end
+    return b
+end
+
 local function getBagLabel(i)
     local l = bagLabels[i]
     if not l then
@@ -275,24 +383,47 @@ function Bags.Draw()
     UI.missingItems = false
     local bot = BG.selectedBot
     local result = bot and Bags.Get(bot)
+    local bankMode = Bags.mode == "bank"
+    local perRow = bankMode and BANK_PER_ROW or PER_ROW
     local used, labelsUsed = 0, 0
     local y = 0
+
+    local function addLabel(text, x, ly)
+        labelsUsed = labelsUsed + 1
+        local label = getBagLabel(labelsUsed)
+        label:ClearAllPoints()
+        label:SetPoint("TOPLEFT", x, -ly)
+        label:SetText(text)
+        label:Show()
+    end
+
+    if bankMode then
+        panel.gearArea:Hide()
+        panel.gearHint:Hide()
+        panel.bagArea:SetPoint("TOPLEFT", panel.gearArea, "TOPLEFT", 0, 0)
+        addLabel(L("Bags  (click: put in the bank)"), 0, y)
+        y = y + 18
+    else
+        panel.gearArea:Show()
+        panel.gearHint:Show()
+        panel.bagArea:SetPoint("TOPLEFT", panel.gearArea, "TOPRIGHT", 16, 0)
+    end
+
     if result then
         for _, b in ipairs(result.bags) do
             if b.kind ~= "KEYRING" and b.slotCount > 0 then
-                labelsUsed = labelsUsed + 1
-                local label = getBagLabel(labelsUsed)
-                label:ClearAllPoints()
-                label:SetPoint("TOPLEFT", 0, -y)
-                label:SetText(bagTitle(b))
-                label:Show()
-                y = y + 16
+                if not bankMode then
+                    addLabel(bagTitle(b), 0, y)
+                    y = y + 16
+                end
                 for s = 0, b.slotCount - 1 do
                     local slot = b.slotStart + s
                     used = used + 1
                     local btn = getSlotButton(used)
-                    local col = s % PER_ROW
-                    local row = math.floor(s / PER_ROW)
+                    -- visão do banco: todas as bolsas numa grade só (cabe na altura do painel)
+                    local n = bankMode and (used - 1) or s
+                    local col = n % perRow
+                    local row = math.floor(n / perRow)
                     btn:ClearAllPoints()
                     btn:SetPoint("TOPLEFT", col * (SLOT + GAP), -(y + row * (SLOT + GAP)))
                     btn.bag, btn.slot = b.bag, slot
@@ -306,17 +437,58 @@ function Bags.Draw()
                     end
                     btn:Show()
                 end
-                y = y + (math.floor((b.slotCount - 1) / PER_ROW) + 1) * (SLOT + GAP) + 6
+                if not bankMode then
+                    y = y + (math.floor((b.slotCount - 1) / perRow) + 1) * (SLOT + GAP) + 6
+                end
             end
         end
     end
     for i = used + 1, #slotButtons do
         slotButtons[i]:Hide()
     end
+
+    -- banco (agrupado por item), à direita das bolsas
+    local bankUsed = 0
+    if bankMode then
+        local bx = BANK_PER_ROW * (SLOT + GAP) + 20
+        local bank = bot and Bags.bank[key(bot)]
+        local title
+        if not bank then
+            title = L("Bank: click Refresh (the bot must be near a banker).")
+        elseif bank.err then
+            title = "|cffff6666" .. L("Bank:") .. "|r " .. Data.Reason(bank.err)
+        elseif #bank.items == 0 then
+            title = L("Bank: empty.")
+        else
+            title = L("Bank  (click: take out)")
+        end
+        addLabel(title, bx, 0)
+        local items = (bank and not bank.err) and bank.items or {}
+        for i, it in ipairs(items) do
+            bankUsed = i
+            local btn = getBankButton(i)
+            local col = (i - 1) % BANK_PER_ROW
+            local row = math.floor((i - 1) / BANK_PER_ROW)
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", bx + col * (SLOT + GAP), -(18 + row * (SLOT + GAP)))
+            btn.item = it
+            UI.SetItemButton(btn, it.itemId, it.count)
+            btn.mark:Hide()
+            btn:Show()
+        end
+    end
+    for i = bankUsed + 1, #bankButtons do
+        bankButtons[i]:Hide()
+    end
+    panel.bankButton:SetText(bankMode and L("Bags") or L("Bank"))
+    panel.hint:SetText(bankMode and L("Click: bags -> bank, bank -> bags  |  Right-click: actions")
+        or L("Click: move  |  Right-click: actions  |  Shift: link"))
     for i = labelsUsed + 1, #bagLabels do
         bagLabels[i]:Hide()
     end
     panel.empty:SetText(result and "" or L("Click Refresh to read the bags."))
+    panel.empty:ClearAllPoints()
+    panel.empty:SetPoint("TOPLEFT", 0, bankMode and -22 or -4)
 
     -- equipamento
     local entry = bot and BG.Inspect.cache[key(bot)]
@@ -365,8 +537,20 @@ local function create(p)
         end
     end)
 
-    local hint = UI.Label(p, L("Click: move  |  Right-click: actions  |  Shift: link"), "GameFontDisableSmall")
-    hint:SetPoint("LEFT", grey, "RIGHT", 10, 0)
+    p.bankButton = UI.Button(p, L("Bank"), 80)
+    p.bankButton:SetPoint("LEFT", grey, "RIGHT", 4, 0)
+    p.bankButton:SetScript("OnClick", function()
+        clearPick()
+        Bags.mode = Bags.mode == "bank" and "bags" or "bank"
+        local bot = BG.selectedBot
+        if Bags.mode == "bank" and bot and not Bags.bank[key(bot)] then
+            Bags.RefreshBank(bot)
+        end
+        Bags.Draw()
+    end)
+
+    p.hint = UI.Label(p, "", "GameFontDisableSmall")
+    p.hint:SetPoint("LEFT", p.bankButton, "RIGHT", 10, 0)
 
     -- equipamento em duas colunas à esquerda
     p.gearArea = CreateFrame("Frame", nil, p)
