@@ -1,0 +1,23 @@
+## Interface: 30300
+## Title: Bot Manager
+## Notes: Manage mod-playerbots bots (bags, talents, professions, spells, enchanting) through mod-multibot-bridge
+## Notes-ptBR: Gerencia bots do mod-playerbots (bolsas, talentos, profissões, magias, encantamento) pelo mod-multibot-bridge
+## Author: Ueno
+## Version: 0.1.0
+## SavedVariables: BotManagerDB
+
+Core.lua
+Locale_ptBR.lua
+Comm.lua
+Whisper.lua
+Inspect.lua
+Data.lua
+UI_Main.lua
+UI_Bags.lua
+UI_Talents.lua
+UI_Enchant.lua
+UI_Professions.lua
+UI_Spells.lua
+UI_Status.lua
+UI_Minimap.lua
+UI_Options.lua
