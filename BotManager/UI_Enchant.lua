@@ -434,8 +434,9 @@ function Enchant.Draw()
         if e then
             local name, _, icon = GetSpellInfo(e.spellId)
             r.icon:SetTexture(icon)
-            local nameColor = e.available > 0 and "|cffffffff" or "|cff888888"
-            r.text:SetText(string.format("%s%s|r  %s", nameColor, name or ("#" .. e.spellId), materialsText(e)))
+            local nameColor = BG.DifficultyColor(e.difficulty)
+            r.text:SetText(string.format("%s%s|r  %s  %s", nameColor, name or ("#" .. e.spellId),
+                e.available > 0 and ("|cffffffff(" .. e.available .. ")|r") or "", materialsText(e)))
             r.entry = e
             r:Show()
         else

@@ -154,6 +154,19 @@ local function recipeLabel(r)
     return (GetSpellInfo(r.spellId)) or ("#" .. r.spellId)
 end
 
+-- Nome sem link: o link traz a cor de qualidade do item, que encobre a cor de dificuldade.
+local function recipeName(r)
+    if r.itemId and r.itemId > 0 then
+        local name = GetItemInfo(r.itemId)
+        if name then
+            return name
+        end
+        BG.QueryItem(r.itemId)
+        UI.missingItems = true
+    end
+    return (GetSpellInfo(r.spellId)) or ("#" .. r.spellId)
+end
+
 local function onRecipeClick(r)
     local bot = BG.selectedBot
     local skillId = bot and Prof.selected[key(bot)]
@@ -239,10 +252,6 @@ end
 -- ---------------------------------------------------------------------------
 -- Desenho
 -- ---------------------------------------------------------------------------
-local DIFF_COLOR = {
-    optimal = "|cffff8040", orange = "|cffff8040", medium = "|cffffff00", yellow = "|cffffff00",
-    easy = "|cff40c040", green = "|cff40c040", trivial = "|cff808080", grey = "|cff808080", gray = "|cff808080",
-}
 
 local function matsText(r)
     local parts = {}
@@ -295,7 +304,7 @@ function Prof.Draw()
             panel.listTitle:SetText(L("Recipes  (click: craft the quantity; Shift: the maximum)"))
         end
         for _, r in ipairs(recipes or {}) do
-            local label = string.lower(recipeLabel(r))
+            local label = string.lower(recipeName(r))
             if (filter == "" or string.find(label, filter, 1, true)) and (not onlyCraftable or r.craftable > 0) then
                 rows[#rows + 1] = { kind = "recipe", data = r }
             end
@@ -304,7 +313,7 @@ function Prof.Draw()
             if (a.data.craftable > 0) ~= (b.data.craftable > 0) then
                 return a.data.craftable > 0
             end
-            return recipeLabel(a.data) < recipeLabel(b.data)
+            return recipeName(a.data) < recipeName(b.data)
         end)
     end
 
@@ -321,8 +330,8 @@ function Prof.Draw()
             local _, texture = BG.ItemDisplay(r.itemId or 0)
             local _, _, spellIcon = GetSpellInfo(r.spellId)
             row.icon:SetTexture((r.itemId and r.itemId > 0) and texture or spellIcon)
-            local color = DIFF_COLOR[string.lower(r.difficulty or "")] or "|cffffffff"
-            row.text:SetText(string.format("%s%s|r  %s  %s", color, recipeLabel(r),
+            local color = BG.DifficultyColor(r.difficulty)
+            row.text:SetText(string.format("%s%s|r  %s  %s", color, recipeName(r),
                 r.craftable > 0 and ("|cffffffff(" .. r.craftable .. ")|r") or "", matsText(r)))
             row:Show()
         end

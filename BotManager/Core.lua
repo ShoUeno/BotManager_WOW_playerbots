@@ -193,6 +193,16 @@ function BG.QueryItem(itemId)
 end
 
 -- Retorna link e textura (com valor provisório se o item ainda não chegou).
+-- Cor de dificuldade da receita, como na janela de profissão do jogo (o bridge manda orange/yellow/green/gray).
+local DIFF_COLOR = {
+    optimal = "|cffff8040", orange = "|cffff8040", medium = "|cffffff00", yellow = "|cffffff00",
+    easy = "|cff40c040", green = "|cff40c040", trivial = "|cff808080", grey = "|cff808080", gray = "|cff808080",
+}
+
+function BG.DifficultyColor(difficulty)
+    return DIFF_COLOR[string.lower(difficulty or "")] or "|cffffffff"
+end
+
 function BG.ItemDisplay(itemId)
     local name, link, quality, _, _, itemType, _, _, equipLoc, texture = GetItemInfo(itemId)
     if not name then
