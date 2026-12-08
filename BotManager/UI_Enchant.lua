@@ -434,7 +434,8 @@ function Enchant.Draw()
         if e then
             local name, _, icon = GetSpellInfo(e.spellId)
             r.icon:SetTexture(icon)
-            local nameColor = BG.DifficultyColor(e.difficulty)
+            local list = Enchant.lists[key(BG.selectedBot)]
+            local nameColor = BG.DifficultyColor(BG.RecipeDifficulty(e.spellId, list and list.skill, e.difficulty))
             r.text:SetText(string.format("%s%s|r  %s  %s", nameColor, name or ("#" .. e.spellId),
                 e.available > 0 and ("|cffffffff(" .. e.available .. ")|r") or "", materialsText(e)))
             r.entry = e

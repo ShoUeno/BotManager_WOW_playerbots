@@ -203,6 +203,25 @@ function BG.DifficultyColor(difficulty)
     return DIFF_COLOR[string.lower(difficulty or "")] or "|cffffffff"
 end
 
+-- Dificuldade calculada pelo addon com os limites do DBC (BG.RecipeTrivial), mesma regra do servidor
+-- ao dar ponto de skill. O bridge calcula errado (usa o skill mínimo como início do amarelo), então
+-- o valor dele só é usado se a receita não estiver na tabela.
+function BG.RecipeDifficulty(spellId, skillValue, fallback)
+    local t = BG.RecipeTrivial and BG.RecipeTrivial[spellId]
+    if not t or not skillValue then
+        return fallback
+    end
+    local yellow, gray = t[1], t[2]
+    if skillValue >= gray then
+        return "gray"
+    elseif skillValue >= math.floor((yellow + gray) / 2) then
+        return "green"
+    elseif skillValue >= yellow then
+        return "yellow"
+    end
+    return "orange"
+end
+
 function BG.ItemDisplay(itemId)
     local name, link, quality, _, _, itemType, _, _, equipLoc, texture = GetItemInfo(itemId)
     if not name then

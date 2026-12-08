@@ -159,7 +159,7 @@ ends the queue. The bot needs the Enchanting skill.
 | Area | What it shows / does |
 |---|---|
 | Left list | Every profession and secondary skill of the bot with its **level**, e.g. *Tailoring 300 / 375*, and a bar. |
-| Recipes | Click a profession: its recipes, how many the bot can make now, and the materials (green = has). |
+| Recipes | Click a profession: its recipes, how many the bot can make now, and the materials (green = has). The recipe name has the game's **difficulty color** for the bot's skill: orange (always gives a point), yellow (usually), green (rarely), gray (never). |
 | Search / "only what can be made" | Filters the list. |
 | Click a recipe | Crafts the amount in **Qty** (Shift-click: as many as possible). One at a time; **Stop** interrupts. |
 | **Unlearn** | Removes the selected profession and all its recipes (asks first, cannot be undone). See the FAQ: it needs a GM account. |
@@ -294,6 +294,13 @@ playerbots buys from a vendor within ~5 yards of the bot.
 No. Bot Manager covers management; MultiBot covers combat, strategies, formations and control.
 Use both. They share the bridge and do not read each other's answers.
 
+**Are the recipe colors right? They were all yellow.**
+The bridge sends a difficulty, but it uses the recipe's *minimum skill* as the start of yellow, so
+almost nothing shows orange and green comes too early. Bot Manager now calculates the color itself,
+with the same rule the server uses to give skill points, from the thresholds in the server's
+`SkillLineAbility.dbc` (file `Data_Recipes.lua`, about 3,500 recipes). The bridge's value is used
+only for a recipe that is not in that table. Enchanting uses the same colors.
+
 **Is there a minimap button?**
 Yes. Hide it in the options or with `/bm minimap`.
 
@@ -312,6 +319,9 @@ Bot Manager has to be checked again (MultiBot has the same dependency).
   seconds; the addon reads them to know whether it worked.
 - **Vendor list:** read from your own open vendor window (client merchant API).
 - **GM command:** only for **Unlearn** (`.player unlearn`).
+- **Recipe colors:** `Data_Recipes.lua` holds, per recipe spell, where yellow and gray start
+  (`TrivialSkillLineRankLow` / `High` from `SkillLineAbility.dbc`, Build 0.91). Green starts halfway.
+  If your server changes that DBC, the file has to be regenerated.
 - **Saved settings:** `BotManagerDB` (window position, language, minimap button, talent tree cache).
 
 ## Troubleshooting

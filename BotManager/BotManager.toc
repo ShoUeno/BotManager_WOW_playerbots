@@ -12,6 +12,7 @@ Comm.lua
 Whisper.lua
 Inspect.lua
 Data.lua
+Data_Recipes.lua
 UI_Main.lua
 UI_Bags.lua
 UI_Talents.lua
