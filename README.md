@@ -113,7 +113,7 @@ Shows the bot's bags exactly as the server has them, slot by slot, and its equip
 | **Sell greys** | Sells every grey item. Needs a vendor near the bot. |
 | **Bank** | Switches to the bank view: the bot's bags on the left, its bank on the right (button **Bags** goes back). |
 | Click an item, then a slot | Moves the item (or swaps with the item in that slot). Right-click cancels. |
-| Right-click an item | Menu: **Equip**, **Use**, **Sell**, **Put in the bank**, **Put in trade with me**, **Disenchant**, **Enchant this item**, **Destroy** (asks first). |
+| Right-click an item | Menu: **Equip**, **Use**, **Sell**, **Put in the bank**, **Put in the guild bank**, **Put in trade with me**, **Disenchant**, **Enchant this item**, **Destroy** (asks first). |
 | Shift-click an item | Puts its link in the chat box. |
 | Right-click equipment | **Unequip** or **Enchant this item**. |
 
@@ -127,11 +127,22 @@ Click **Bank**:
 |---|---|
 | Click an item in the bags (left) | Puts that exact stack in the bank. |
 | Click an item in the bank (right) | Takes **all** units of that item out of the bank. Right-click shows the same as a menu. |
+| **Guild bank** / **Bank** | Switches the right side between the bot's bank and the guild bank. |
 | **Refresh** | Reads the bags and the bank again. |
 
 The bridge sends the bank grouped by item (for example *Linen Cloth x40*), not slot by slot, so
 withdrawing works per item. Bags and bank are read again after every deposit or withdrawal. If the
 bot is not near a banker, the bank side says so in red.
+
+**Guild bank.** Same view, after clicking **Guild bank**. The rules come from the server:
+
+- The bot must be in **your** guild.
+- The list can be read from anywhere; to store or take out, the **bot** must be next to a guild bank chest.
+- Only the tabs that both you and the bot can see are listed.
+- Taking out uses **your** daily withdrawals (one per stack). The title shows how many are left
+  today, or "unlimited withdrawals" (for example, for the guild master).
+- Errors are shown in red: bot not in a guild, not in your guild, no guild bank near the bot,
+  guild bank full, no rights / no withdrawals left.
 
 ### Talents
 

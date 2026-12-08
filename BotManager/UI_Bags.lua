@@ -12,7 +12,8 @@ local PER_ROW = 16
 local BANK_PER_ROW = 9    -- visão do banco: bolsas e banco lado a lado, 9 por linha cada
 
 Bags.data = {}       -- bot (minúsculo) -> resultado do GET INVENTORY_EXACT
-Bags.bank = {}       -- bot (minúsculo) -> { items = {...}, err = motivo }
+Bags.bank = { bank = {}, guild = {} }   -- origem -> bot (minúsculo) -> { items, err, canWithdraw, remaining }
+Bags.source = "bank"   -- lado direito da visão do banco: "bank" (banco do bot) ou "guild" (banco da guilda)
 Bags.mode = "bags"   -- "bags" ou "bank" (bolsas e banco lado a lado)
 local panel
 local slotButtons = {}
@@ -82,27 +83,39 @@ function Bags.ReadGear(bot)
     end)
 end
 
--- Banco: o bridge só responde se o BOT estiver perto de um banqueiro.
-function Bags.RefreshBank(bot, quiet)
+function Bags.GetBank(bot, source)
+    return Bags.bank[source or Bags.source][key(bot)]
+end
+
+-- Banco do bot: o bridge só responde se o BOT estiver perto de um banqueiro.
+-- Banco da guilda: a lista vem de qualquer lugar; guardar/retirar exige o bot perto do baú da guilda.
+function Bags.RefreshBank(bot, quiet, source)
     bot = bot or BG.selectedBot
+    source = source or Bags.source
     if not bot then
         return
     end
+    local guild = source == "guild"
     if not quiet then
-        BG.SetStatus(L("Reading %s's bank...", bot), "info")
+        BG.SetStatus(guild and L("Reading the guild bank...") or L("Reading %s's bank...", bot), "info")
     end
-    BG.Comm.GetBank(bot, function(items, err)
-        Bags.bank[key(bot)] = { items = items, err = err }
-        for _, it in ipairs(items) do
+    BG.Comm.GetBank(bot, function(result, err)
+        result.err = err
+        Bags.bank[source][key(bot)] = result
+        for _, it in ipairs(result.items) do
             BG.QueryItem(it.itemId)
         end
         if err then
-            BG.SetStatus(L("Bank: %s", Data.Reason(err)), "err")
+            BG.SetStatus((guild and L("Guild bank: %s") or L("Bank: %s")):format(Data.Reason(err)), "err")
         elseif not quiet then
-            BG.SetStatus(L("%s's bank: %d kinds of item.", bot, #items), "ok")
+            if guild then
+                BG.SetStatus(L("Guild bank: %d kinds of item.", #result.items), "ok")
+            else
+                BG.SetStatus(L("%s's bank: %d kinds of item.", bot, #result.items), "ok")
+            end
         end
         Bags.Draw()
-    end)
+    end, guild)
 end
 
 -- Atualizar = bolsas (bridge) + equipamento (inspeção), ou bolsas + banco na visão do banco.
@@ -141,29 +154,44 @@ local function itemLabel(itemId)
     return link or (L("item %d", itemId))
 end
 
--- Depois de guardar/retirar: relê bolsas e banco.
-local function afterBank(bot, okText)
+-- Depois de guardar/retirar: relê bolsas e o banco usado.
+local function afterBank(bot, okText, source)
     return function(ok, reason)
         BG.ReportResult(okText, ok, reason)
         BG.After(0.4, function()
             Bags.Refresh(bot, true)
-            Bags.RefreshBank(bot, true)
+            Bags.RefreshBank(bot, true, source)
         end)
     end
 end
 
--- Guarda exatamente esta pilha (posição da bolsa) no banco do bot.
-function Bags.Deposit(bot, it)
-    BG.SetStatus(L("Putting %s in the bank...", itemLabel(it.itemId)), "info")
-    BG.Comm.RunItem("ITEM_DEPOSIT_EXACT", bot, { "BANK_DEPOSIT", it.bag, it.slot, it.itemId, it.count },
-        afterBank(bot, L("Put in the bank.")))
+-- Guarda exatamente esta pilha (posição da bolsa) no banco do bot ou da guilda.
+function Bags.Deposit(bot, it, source)
+    source = source or Bags.source
+    if source == "guild" then
+        BG.SetStatus(L("Putting %s in the guild bank...", itemLabel(it.itemId)), "info")
+        BG.Comm.RunItem("ITEM_DEPOSIT_EXACT", bot, { "GBANK_DEPOSIT", it.bag, it.slot, it.itemId, it.count },
+            afterBank(bot, L("Put in the guild bank."), source))
+    else
+        BG.SetStatus(L("Putting %s in the bank...", itemLabel(it.itemId)), "info")
+        BG.Comm.RunItem("ITEM_DEPOSIT_EXACT", bot, { "BANK_DEPOSIT", it.bag, it.slot, it.itemId, it.count },
+            afterBank(bot, L("Put in the bank."), source))
+    end
 end
 
--- Retira do banco todas as unidades deste item (o bridge agrupa o banco por item).
-function Bags.Withdraw(bot, it)
-    BG.SetStatus(L("Taking %s from the bank...", itemLabel(it.itemId)), "info")
-    BG.Comm.RunItem("ITEM_ACTION", bot, { "BANK_WITHDRAW", it.itemId, 0 },
-        afterBank(bot, L("Taken from the bank.")))
+-- Retira todas as unidades deste item (o bridge agrupa o banco por item).
+-- No banco da guilda, cada pilha retirada gasta uma das SUAS retiradas do dia.
+function Bags.Withdraw(bot, it, source)
+    source = source or Bags.source
+    if source == "guild" then
+        BG.SetStatus(L("Taking %s from the guild bank...", itemLabel(it.itemId)), "info")
+        BG.Comm.RunItem("ITEM_ACTION", bot, { "GBANK_WITHDRAW", it.itemId, 0 },
+            afterBank(bot, L("Taken from the guild bank."), source))
+    else
+        BG.SetStatus(L("Taking %s from the bank...", itemLabel(it.itemId)), "info")
+        BG.Comm.RunItem("ITEM_ACTION", bot, { "BANK_WITHDRAW", it.itemId, 0 },
+            afterBank(bot, L("Taken from the bank."), source))
+    end
 end
 
 function Bags.Move(bot, from, toBag, toSlot)
@@ -191,7 +219,10 @@ local function itemMenu(bot, it)
                 afterAction(bot, L("Sold.")))
         end },
         { text = L("Put in the bank (banker near the bot)"), notCheckable = true, func = function()
-            Bags.Deposit(bot, it)
+            Bags.Deposit(bot, it, "bank")
+        end },
+        { text = L("Put in the guild bank (guild bank near the bot)"), notCheckable = true, func = function()
+            Bags.Deposit(bot, it, "guild")
         end },
         { text = L("Put in trade with me"), notCheckable = true, func = function()
             if not (TradeFrame and TradeFrame:IsShown()) then
@@ -282,7 +313,8 @@ local function onBankClick(self, button)
     if button == "RightButton" then
         UI.Menu({
             { text = itemLabel(it.itemId), isTitle = true, notCheckable = true },
-            { text = L("Take from the bank (all %d)", it.count), notCheckable = true, func = function()
+            { text = Bags.source == "guild" and L("Take from the guild bank (all %d)", it.count)
+                or L("Take from the bank (all %d)", it.count), notCheckable = true, func = function()
                 Bags.Withdraw(bot, it)
             end },
             { text = CANCEL, notCheckable = true },
@@ -451,14 +483,26 @@ function Bags.Draw()
     local bankUsed = 0
     if bankMode then
         local bx = BANK_PER_ROW * (SLOT + GAP) + 20
-        local bank = bot and Bags.bank[key(bot)]
+        local guild = Bags.source == "guild"
+        local bank = bot and Bags.GetBank(bot)
         local title
         if not bank then
-            title = L("Bank: click Refresh (the bot must be near a banker).")
+            title = guild and L("Guild bank: click Refresh.")
+                or L("Bank: click Refresh (the bot must be near a banker).")
         elseif bank.err then
-            title = "|cffff6666" .. L("Bank:") .. "|r " .. Data.Reason(bank.err)
+            title = "|cffff6666" .. (guild and L("Guild bank:") or L("Bank:")) .. "|r " .. Data.Reason(bank.err)
         elseif #bank.items == 0 then
-            title = L("Bank: empty.")
+            title = guild and L("Guild bank: empty.") or L("Bank: empty.")
+        elseif guild then
+            local left
+            if not bank.canWithdraw then
+                left = L("no withdrawals")
+            elseif bank.remaining and bank.remaining >= 0 then
+                left = L("%d withdrawals left today", bank.remaining)
+            else
+                left = L("unlimited withdrawals")
+            end
+            title = L("Guild bank  (click: take out; %s)", left)
         else
             title = L("Bank  (click: take out)")
         end
@@ -481,8 +525,17 @@ function Bags.Draw()
         bankButtons[i]:Hide()
     end
     panel.bankButton:SetText(bankMode and L("Bags") or L("Bank"))
-    panel.hint:SetText(bankMode and L("Click: bags -> bank, bank -> bags  |  Right-click: actions")
-        or L("Click: move  |  Right-click: actions  |  Shift: link"))
+    panel.hint:ClearAllPoints()
+    if bankMode then
+        panel.sourceButton:SetText(Bags.source == "guild" and L("Bank") or L("Guild bank"))
+        panel.sourceButton:Show()
+        panel.hint:SetPoint("LEFT", panel.sourceButton, "RIGHT", 10, 0)
+        panel.hint:SetText(L("Click: store / take out"))
+    else
+        panel.sourceButton:Hide()
+        panel.hint:SetPoint("LEFT", panel.bankButton, "RIGHT", 10, 0)
+        panel.hint:SetText(L("Click: move  |  Right-click: actions  |  Shift: link"))
+    end
     for i = labelsUsed + 1, #bagLabels do
         bagLabels[i]:Hide()
     end
@@ -543,11 +596,24 @@ local function create(p)
         clearPick()
         Bags.mode = Bags.mode == "bank" and "bags" or "bank"
         local bot = BG.selectedBot
-        if Bags.mode == "bank" and bot and not Bags.bank[key(bot)] then
+        if Bags.mode == "bank" and bot and not Bags.GetBank(bot) then
             Bags.RefreshBank(bot)
         end
         Bags.Draw()
     end)
+
+    -- só na visão do banco: troca o lado direito entre o banco do bot e o banco da guilda
+    p.sourceButton = UI.Button(p, L("Guild bank"), 100)
+    p.sourceButton:SetPoint("LEFT", p.bankButton, "RIGHT", 4, 0)
+    p.sourceButton:SetScript("OnClick", function()
+        Bags.source = Bags.source == "guild" and "bank" or "guild"
+        local bot = BG.selectedBot
+        if bot and not Bags.GetBank(bot) then
+            Bags.RefreshBank(bot)
+        end
+        Bags.Draw()
+    end)
+    p.sourceButton:Hide()
 
     p.hint = UI.Label(p, "", "GameFontDisableSmall")
     p.hint:SetPoint("LEFT", p.bankButton, "RIGHT", 10, 0)

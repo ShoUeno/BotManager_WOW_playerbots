@@ -283,19 +283,26 @@ function Comm.RunItem(kind, bot, args, onDone)
     })
 end
 
--- Banco do bot (precisa de um banqueiro perto do BOT). O bridge manda o banco agrupado por item:
--- BANK_ITEM = bot~token~link (link no formato do playerbots: "|c..|Hitem:ID:..|h[Nome]|h|rxN (soulbound)").
--- onDone(items, err): items = { { itemId, count, soulbound }, ... }
-function Comm.GetBank(bot, onDone)
+-- Banco do bot (guild = false: precisa de um banqueiro perto do BOT) ou banco da guilda (guild = true:
+-- listar funciona de qualquer lugar). O bridge manda agrupado por item:
+-- BANK_ITEM / GBANK_ITEM = bot~token~link ("|c..|Hitem:ID:..|h[Nome]|h|rxN (soulbound)").
+-- GBANK_RIGHTS = bot~token~podeRetirar(0/1)~retiradasRestantes (-1 = sem limite).
+-- onDone(result, err): result = { items = { { itemId, count, soulbound }, ... }, canWithdraw, remaining }
+function Comm.GetBank(bot, onDone, guild)
+    local kind = guild and "GBANK" or "BANK"
     return Comm.Request(function(token)
-        return "GET~BANK~" .. bot .. "~" .. token
+        return "GET~" .. kind .. "~" .. bot .. "~" .. token
     end, {
-        done = { BANK_END = true },
+        done = { [kind .. "_END"] = true },
         onDone = function(req, err)
             local items = {}
+            local result = { items = items }
             for _, line in ipairs(req.lines) do
                 local f = line.fields
-                if line.opcode == "BANK_ITEM" then
+                if line.opcode == kind .. "_RIGHTS" then
+                    result.canWithdraw = f[3] == "1"
+                    result.remaining = tonumber(f[4])
+                elseif line.opcode == kind .. "_ITEM" then
                     local text = D(f[3] or "")
                     local itemId = tonumber(string.match(text, "item:(%d+)"))
                     if itemId then
@@ -305,11 +312,11 @@ function Comm.GetBank(bot, onDone)
                             soulbound = string.find(text, "(soulbound)", 1, true) ~= nil,
                         }
                     end
-                elseif line.opcode == "BANK_ERROR" then
+                elseif line.opcode == kind .. "_ERROR" then
                     err = err or D(f[3] or "")
                 end
             end
-            onDone(items, err)
+            onDone(result, err)
         end,
     })
 end
