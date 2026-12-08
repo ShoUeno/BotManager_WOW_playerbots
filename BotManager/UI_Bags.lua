@@ -14,6 +14,7 @@ local BANK_PER_ROW = 9    -- visão do banco: bolsas e banco lado a lado, 9 por 
 
 Bags.data = {}       -- bot (minúsculo) -> resultado do GET INVENTORY_EXACT
 Bags.bank = { bank = {}, guild = {} }   -- origem -> bot (minúsculo) -> { items, err, canWithdraw, remaining }
+Bags.tradeWith = nil   -- bot (minúsculo) com quem a janela de troca está aberta
 Bags.vendorNear = {}   -- bot (minúsculo) -> true quando o bridge achou um vendedor perto do bot
 Bags.source = "bank"   -- lado direito da visão do banco: "bank" (banco do bot) ou "guild" (banco da guilda)
 Bags.mode = "bags"   -- "bags" ou "bank" (bolsas e banco lado a lado)
@@ -215,6 +216,39 @@ function Bags.Withdraw(bot, it, source)
     end
 end
 
+-- Coloca a pilha na troca. Se a troca ainda não está aberta, abre e espera o TRADE_SHOW
+-- (o bot leva um tempo para aceitar; mandar antes dá NO_TRADE). Um NO_TRADE ainda tenta de novo 1 vez.
+local pendingTrade      -- { bot, it, timer }
+
+local function sendTradeItem(bot, it, retried)
+    BG.Comm.RunItem("ITEM_TRADE", bot, { it.bag, it.slot, it.itemId, it.count }, function(ok, reason)
+        if not ok and reason == "NO_TRADE" and not retried then
+            BG.After(1.0, function()
+                sendTradeItem(bot, it, true)
+            end)
+            return
+        end
+        afterAction(bot, L("Item placed in the trade."))(ok, reason)
+    end)
+end
+
+function Bags.PutInTrade(bot, it)
+    if Bags.tradeWith == key(bot) then
+        sendTradeItem(bot, it)
+        return
+    end
+    if pendingTrade then
+        BG.Cancel(pendingTrade.timer)
+    end
+    pendingTrade = { bot = bot, it = it }
+    pendingTrade.timer = BG.After(8, function()
+        pendingTrade = nil
+        BG.SetStatus(L("%s did not open the trade.", bot), "err")
+    end)
+    BG.SetStatus(L("Opening the trade with %s...", bot), "info")
+    InitiateTrade(bot)
+end
+
 -- Vende a pilha inteira (clique esquerdo perto de vendedor). Épico ou melhor pede confirmação.
 function Bags.Sell(bot, it)
     local function sell()
@@ -264,13 +298,7 @@ local function itemMenu(bot, it)
             Bags.Deposit(bot, it, "guild")
         end },
         { text = L("Put in trade with me"), notCheckable = true, func = function()
-            if not (TradeFrame and TradeFrame:IsShown()) then
-                InitiateTrade(bot)
-            end
-            BG.After(0.8, function()
-                BG.Comm.RunItem("ITEM_TRADE", bot, { it.bag, it.slot, it.itemId, it.count },
-                    afterAction(bot, L("Item placed in the trade.")))
-            end)
+            Bags.PutInTrade(bot, it)
         end },
     }
     if BG.Enchant and Data.CanDisenchant(it.itemId) then
@@ -318,6 +346,11 @@ local function onSlotClick(self, button)
         if it then
             Bags.Deposit(bot, it)
         end
+        return
+    end
+    -- troca aberta com este bot: clique coloca na troca (antes do vendedor, para não vender sem querer)
+    if it and not picked and Bags.tradeWith == key(bot) and not IsControlKeyDown() then
+        Bags.PutInTrade(bot, it)
         return
     end
     -- perto de vendedor: clique vende; Ctrl+clique continua movendo
@@ -580,7 +613,9 @@ function Bags.Draw()
     else
         panel.sourceButton:Hide()
         panel.hint:SetPoint("LEFT", panel.bankButton, "RIGHT", 10, 0)
-        if bot and Bags.vendorNear[key(bot)] then
+        if bot and Bags.tradeWith == key(bot) then
+            panel.hint:SetText("|cff66ccff" .. L("Trade open:") .. "|r " .. L("click puts in the trade  |  Ctrl-click: move"))
+        elseif bot and Bags.vendorNear[key(bot)] then
             panel.hint:SetText("|cff66ff66" .. L("Vendor near the bot:") .. "|r " .. L("click sells  |  Ctrl-click: move"))
         else
             panel.hint:SetText(L("Click: move  |  Right-click: actions  |  Shift: link"))
@@ -728,10 +763,23 @@ end
 local tradePartner
 BG.RegisterEvent("TRADE_SHOW", function()
     tradePartner = UnitName("NPC")
+    Bags.tradeWith = tradePartner and key(tradePartner) or nil
+    -- item que estava esperando a troca abrir
+    local p = pendingTrade
+    if p and Bags.tradeWith == key(p.bot) then
+        pendingTrade = nil
+        BG.Cancel(p.timer)
+        BG.After(0.3, function()
+            sendTradeItem(p.bot, p.it)
+        end)
+    end
+    Bags.Draw()
 end)
 BG.RegisterEvent("TRADE_CLOSED", function()
     local bot = tradePartner
+    Bags.tradeWith = nil
     tradePartner = nil   -- TRADE_CLOSED pode vir duas vezes
+    Bags.Draw()
     if bot and Bags.Get(bot) then
         BG.After(1.0, function()
             Bags.Refresh(bot, true)

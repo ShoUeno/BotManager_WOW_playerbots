@@ -113,6 +113,7 @@ Shows the bot's bags exactly as the server has them, slot by slot, and its equip
 | **Sell greys** | Sells every grey item. Needs a vendor near the bot. |
 | **Bank** | Switches to the bank view: the bot's bags on the left, its bank on the right (button **Bags** goes back). |
 | Click an item, then a slot | Moves the item (or swaps with the item in that slot). Right-click cancels. |
+| Click an item **while a trade with the bot is open** | Puts it in the trade (comes before selling, so nothing is sold by accident). Ctrl-click still moves. |
 | Click an item **with a vendor near the bot** | **Sells** it (the whole stack). The hint at the top turns green: *Vendor near the bot*. Ctrl-click still moves. Epic items and better ask first. |
 | Right-click an item | Menu: **Equip**, **Use**, **Sell**, **Put in the bank**, **Put in the guild bank**, **Put in trade with me**, **Disenchant**, **Enchant this item**, **Destroy** (asks first). |
 | Shift-click an item | Puts its link in the chat box. |
@@ -120,6 +121,12 @@ Shows the bot's bags exactly as the server has them, slot by slot, and its equip
 
 The bags are read automatically when you open the tab, after every action, and when a trade with the
 bot closes (so items you traded away disappear by themselves).
+
+**Putting items in a trade.** *Put in trade with me* (right-click menu) opens the trade if needed and
+waits until the bot has accepted it before sending the item (sending too early was why items
+sometimes did not appear). If the server still says the trade is not open, it tries once more a
+second later. Errors are explained: item bound to the bot, item that cannot be traded, trade full
+(6 items), and so on.
 
 **Selling by click.** The addon asks the bridge, silently, whether the bot is next to a vendor:
 when the tab opens, after every refresh, every 5 seconds while the tab is open, and when you open or
