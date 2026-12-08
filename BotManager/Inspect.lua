@@ -42,9 +42,13 @@ local function readTree(isInspect)
                 if ptier then
                     prereq = { tier = ptier, column = pcol }
                 end
+                -- Talent id from the link: the tooltip is built from it later, so it never depends on
+                -- which unit the game has inspected last (the client keeps only one inspection).
+                local link = GetTalentLink and GetTalentLink(tab, i, isInspect)
+                local talentId = link and tonumber(string.match(link, "talent:(%d+)"))
                 talents[#talents + 1] = {
                     clientIndex = i, name = name, icon = icon, tier = tier, column = column,
-                    maxRank = maxRank, prereq = prereq,
+                    maxRank = maxRank, prereq = prereq, talentId = talentId,
                 }
             end
         end

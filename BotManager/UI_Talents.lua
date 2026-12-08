@@ -261,10 +261,11 @@ local function talentTooltip(self)
     local plan = Talents.plans[key(bot)]
     local t = self.talent
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    -- a descrição completa só existe enquanto a inspeção desse bot está carregada
-    local live = BG.SameName(UnitName(BG.Inspect.UnitFor(bot) or "none"), bot)
-    if live and GameTooltip.SetTalent then
-        GameTooltip:SetTalent(self.tab, t.clientIndex, true, false, entry.activeGroup)
+    -- Built from the talent id saved when this bot was read. Never use SetTalent(..., inspect):
+    -- the game keeps only the LAST inspection, which may be another bot (wrong class text).
+    if t.talentId then
+        local planned = plan[self.tab][self.idx] or 0
+        GameTooltip:SetHyperlink(string.format("talent:%d:%d", t.talentId, planned - 1))
     else
         GameTooltip:SetText(t.name)
     end
