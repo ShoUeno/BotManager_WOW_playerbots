@@ -12,7 +12,8 @@ side by side.
 The interface is in **English** by default, with a **Portuguese (Brazil)** translation
 (Options → Language).
 
-> Version 0.2.0. Built and tested against mod-multibot-bridge at commit `9f0e8ba`.
+> Version 0.3.0. Protocol taken from mod-multibot-bridge at commit `9f0e8ba`; every request used is
+> also present in the bridge build it is played with.
 > Every flow passes an offline simulation; in-game testing is ongoing. Please open an issue with the
 > error text (Swatter/BugSack) if something breaks.
 
@@ -341,12 +342,27 @@ with the same rule the server uses to give skill points, from the thresholds in 
 `SkillLineAbility.dbc` (file `Data_Recipes.lua`, about 3,500 recipes). The bridge's value is used
 only for a recipe that is not in that table. Enchanting uses the same colors.
 
+**How do I put items in the bot's bank or the guild bank?**
+In the **Bags** tab, click **Bank**: the bot's bags on the left, the bank on the right. Click a bag
+item to store it, click a bank item to take it out. **Guild bank** switches the right side to the
+guild bank. The bot (not you) must be near a banker / guild bank chest. See [Bags](#bags).
+
+**How do I sell an item quickly?**
+Take the bot to a vendor. When the hint at the top of the Bags tab turns green (*Vendor near the
+bot*), a left click on an item sells it. Ctrl-click still moves; epic items and better ask first.
+
+**Why won't an item go into the trade?**
+Most often it is **soulbound to the bot**: look for the padlock on the slot or the line in the
+tooltip. A soulbound item cannot be traded (that is a game rule). Otherwise the status bar says why
+(trade full, item cannot be traded, ...).
+
 **Is there a minimap button?**
 Yes. Hide it in the options or with `/bm minimap`.
 
 **Why does the bridge matter so much?**
-Everything except disenchanting goes through it. When mod-multibot-bridge changes its protocol,
-Bot Manager has to be checked again (MultiBot has the same dependency).
+Almost everything goes through it. The exceptions are disenchanting and buying (whispers to the bot),
+Unlearn (GM command) and talents/equipment (the game's inspection). When mod-multibot-bridge changes
+its protocol, Bot Manager has to be checked again (MultiBot has the same dependency).
 
 ## How it works
 
@@ -358,6 +374,16 @@ Bot Manager has to be checked again (MultiBot has the same dependency).
   (`b <item link>`, `b vendor`). Bot replies to these whispers are hidden from your chat for a few
   seconds; the addon reads them to know whether it worked.
 - **Vendor list:** read from your own open vendor window (client merchant API).
+- **Vendor near the bot:** `GET~BUYBACK` asked silently after each bag read, every 5 s while the Bags
+  tab is open and when you open/close a vendor; `VENDOR_NOT_FOUND` means no vendor. Selling uses
+  `RUN~ITEM_SELL`.
+- **Bank and guild bank:** `GET~BANK` / `GET~GBANK` (grouped by item, plus your guild withdrawals left),
+  store with `RUN~ITEM_DEPOSIT_EXACT` (that exact stack), take out with `RUN~ITEM_ACTION`
+  `BANK_WITHDRAW` / `GBANK_WITHDRAW` (all of that item).
+- **Trade:** `RUN~ITEM_TRADE` is sent only after the trade window with that bot has opened
+  (`TRADE_SHOW`); one retry if the server still answers `NO_TRADE`.
+- **Soulbound:** each bag item from `GET~INVENTORY_EXACT` carries the server's soulbound flag; bank
+  items are marked "(soulbound)".
 - **GM command:** only for **Unlearn** (`.player unlearn`).
 - **Recipe colors:** `Data_Recipes.lua` holds, per recipe spell, where yellow and gray start
   (`TrivialSkillLineRankLow` / `High` from `SkillLineAbility.dbc`, Build 0.91). Green starts halfway.
@@ -370,6 +396,9 @@ Bot Manager has to be checked again (MultiBot has the same dependency).
 |---|---|
 | "bridge not answering" | mod-multibot-bridge is installed and enabled on the server. |
 | "bot not found" | The bot is online, in your group and on the same map. |
+| An item does not go into the trade | Padlock on the slot = soulbound to the bot, cannot be traded. Otherwise read the status bar. |
+| Clicks move items instead of selling | The hint is not green: the bot is not next to a vendor (move it closer, or Refresh). |
+| "no banker near the bot" / "no guild bank near the bot" | The **bot** must stand next to the banker or guild bank chest; your position does not matter. |
 | Equipment or talents do not load | Get within ~28 yards of the bot (inspection range). |
 | "too many requests" | The bridge limits requests per player (shared with MultiBot). Wait a second and retry. |
 | An action fails | The red status line gives the server's reason. Turn on **Debug messages** to see the raw exchange. |
