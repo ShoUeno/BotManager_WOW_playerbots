@@ -593,7 +593,7 @@ local function create(p)
             end
         end)
         r:SetScript("OnEnter", function(self)
-            if self.item then UI.ShowItemTooltip(self, self.item.itemId) end
+            if self.item then UI.ShowItemTooltip(self, self.item.itemId, self.item.soulbound) end
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p.deRows[i] = r

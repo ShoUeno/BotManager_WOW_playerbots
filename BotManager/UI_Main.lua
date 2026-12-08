@@ -62,6 +62,13 @@ function UI.ItemButton(parent, size)
     b.mark:SetBlendMode("ADD")
     b.mark:SetAllPoints()
     b.mark:Hide()
+    -- cadeado no canto: item soulbound do bot (o bridge manda essa informação)
+    b.bound = b:CreateTexture(nil, "OVERLAY")
+    b.bound:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
+    b.bound:SetWidth(math.floor((size or 34) * 0.45))
+    b.bound:SetHeight(math.floor((size or 34) * 0.45))
+    b.bound:SetPoint("TOPLEFT", 1, -1)
+    b.bound:Hide()
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     return b
@@ -90,8 +97,11 @@ function UI.FinishDraw(fn)
 end
 UI.missingItems = false
 
-function UI.SetItemButton(b, itemId, count, emptyTexture)
+function UI.SetItemButton(b, itemId, count, emptyTexture, soulbound)
     b.itemId = itemId
+    if b.bound then
+        if soulbound and itemId and itemId ~= 0 then b.bound:Show() else b.bound:Hide() end
+    end
     if not itemId or itemId == 0 then
         b.icon:SetTexture(emptyTexture or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
         b.icon:SetVertexColor(1, 1, 1)
@@ -114,7 +124,9 @@ function UI.SetItemButton(b, itemId, count, emptyTexture)
     end
 end
 
-function UI.ShowItemTooltip(owner, itemIdOrLink)
+-- soulbound: true/false quando se sabe o vínculo do item do bot (o tooltip genérico do jogo
+-- mostra "Binds when ..." do modelo do item, não o estado do item do bot); nil = não mostra.
+function UI.ShowItemTooltip(owner, itemIdOrLink, soulbound)
     if not itemIdOrLink or itemIdOrLink == 0 then
         return
     end
@@ -123,6 +135,11 @@ function UI.ShowItemTooltip(owner, itemIdOrLink)
         GameTooltip:SetHyperlink("item:" .. itemIdOrLink .. ":0:0:0:0:0:0:0")
     else
         GameTooltip:SetHyperlink(itemIdOrLink)
+    end
+    if soulbound == true then
+        GameTooltip:AddLine(BG.L("Soulbound to the bot (cannot be traded)"), 1, 0.5, 0.25)
+    elseif soulbound == false then
+        GameTooltip:AddLine(BG.L("Not soulbound (can be traded)"), 0.4, 1, 0.4)
     end
     GameTooltip:Show()
 end

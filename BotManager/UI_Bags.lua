@@ -442,7 +442,7 @@ local function getSlotButton(i)
         b:SetScript("OnClick", onSlotClick)
         b:SetScript("OnEnter", function(self)
             if self.item then
-                UI.ShowItemTooltip(self, self.item.itemId)
+                UI.ShowItemTooltip(self, self.item.itemId, self.item.soulbound == true)
             end
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -459,7 +459,7 @@ local function getBankButton(i)
         b:SetScript("OnClick", onBankClick)
         b:SetScript("OnEnter", function(self)
             if self.item then
-                UI.ShowItemTooltip(self, self.item.itemId)
+                UI.ShowItemTooltip(self, self.item.itemId, self.item.soulbound == true)
             end
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -539,7 +539,8 @@ function Bags.Draw()
                     btn:SetPoint("TOPLEFT", col * (SLOT + GAP), -(y + row * (SLOT + GAP)))
                     btn.bag, btn.slot = b.bag, slot
                     btn.item = itemAt(result, b.bag, slot)
-                    UI.SetItemButton(btn, btn.item and btn.item.itemId, btn.item and btn.item.count)
+                    UI.SetItemButton(btn, btn.item and btn.item.itemId, btn.item and btn.item.count, nil,
+                        btn.item and btn.item.soulbound)
                     if picked and picked.bag == b.bag and picked.slot == slot then
                         picked.button = btn
                         btn.mark:Show()
@@ -595,7 +596,7 @@ function Bags.Draw()
             btn:ClearAllPoints()
             btn:SetPoint("TOPLEFT", bx + col * (SLOT + GAP), -(18 + row * (SLOT + GAP)))
             btn.item = it
-            UI.SetItemButton(btn, it.itemId, it.count)
+            UI.SetItemButton(btn, it.itemId, it.count, nil, it.soulbound)
             btn.mark:Hide()
             btn:Show()
         end

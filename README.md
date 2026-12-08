@@ -117,6 +117,7 @@ Shows the bot's bags exactly as the server has them, slot by slot, and its equip
 | Click an item **with a vendor near the bot** | **Sells** it (the whole stack). The hint at the top turns green: *Vendor near the bot*. Ctrl-click still moves. Epic items and better ask first. |
 | Right-click an item | Menu: **Equip**, **Use**, **Sell**, **Put in the bank**, **Put in the guild bank**, **Put in trade with me**, **Disenchant**, **Enchant this item**, **Destroy** (asks first). |
 | Shift-click an item | Puts its link in the chat box. |
+| Padlock on an item | The item is **soulbound to the bot** (cannot be traded). The tooltip also says *Soulbound to the bot* or *Not soulbound*; the game's own "Binds when equipped" line describes the item type, not the bot's copy. Works in the bank too. |
 | Right-click equipment | **Unequip** or **Enchant this item**. |
 
 The bags are read automatically when you open the tab, after every action, and when a trade with the
