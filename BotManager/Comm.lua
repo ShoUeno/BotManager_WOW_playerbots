@@ -385,10 +385,14 @@ function Comm.GetRecipes(bot, skillId, onDone)
                     for id, need, have in string.gmatch(D(f[8] or ""), "(%d+):(%d+):(%d+)") do
                         mats[#mats + 1] = { itemId = tonumber(id), required = tonumber(need), available = tonumber(have) }
                     end
-                    recipes[#recipes + 1] = {
-                        spellId = tonumber(f[4]), itemId = tonumber(f[5]) or 0, difficulty = D(f[6] or ""),
-                        craftable = tonumber(f[7]) or 0, materials = mats,
-                    }
+                    local itemId = tonumber(f[5]) or 0
+                    -- Sem item e sem material = o feitiço da própria profissão (ex.: "Tailoring"), não é receita.
+                    if itemId > 0 or #mats > 0 then
+                        recipes[#recipes + 1] = {
+                            spellId = tonumber(f[4]), itemId = itemId, difficulty = D(f[6] or ""),
+                            craftable = tonumber(f[7]) or 0, materials = mats,
+                        }
+                    end
                 end
             end
             onDone(recipes, err)
