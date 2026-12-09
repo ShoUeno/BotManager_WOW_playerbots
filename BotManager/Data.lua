@@ -130,6 +130,7 @@ Data.REASONS = {
     NO_MATERIALS = "the bot is missing materials",
     MISSING_TOOLS = "missing tool (enchanting rod)",
     UNKNOWN_RECIPE = "the bot does not know this recipe",
+    REQUIRES_SPELL_FOCUS = "the bot must be next to the required object (forge, anvil, fire)",
     NOT_ITEM_TARGET_RECIPE = "this recipe is not applied to an item",
     INVALID_BUILD = "invalid talent build for this bot",
     VERIFY_FAILED = "the server applied it, but the result did not match",

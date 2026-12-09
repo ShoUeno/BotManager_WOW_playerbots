@@ -12,7 +12,7 @@ side by side.
 The interface is in **English** by default, with a **Portuguese (Brazil)** translation
 (Options → Language).
 
-> Version 0.3.0. Protocol taken from mod-multibot-bridge at commit `9f0e8ba`; every request used is
+> Version 0.3.1. Protocol taken from mod-multibot-bridge at commit `9f0e8ba`; every request used is
 > also present in the bridge build it is played with.
 > Every flow passes an offline simulation; in-game testing is ongoing. Please open an issue with the
 > error text (Swatter/BugSack) if something breaks.
@@ -211,7 +211,7 @@ bags are read again automatically.
 To learn new recipes or ranks, use the **NPC** tab (trainer).
 
 Enchanting recipes that go on an item are applied from the **Enchanting** tab.
-Gathering professions (Herbalism, Mining, Skinning, Fishing) have no recipes; their level is shown.
+Gathering professions (Herbalism, Skinning, Fishing) have no recipes; their level is shown. Mining lists its smelting recipes (bars); the bot must stand next to a forge to smelt.
 
 ### Spells
 

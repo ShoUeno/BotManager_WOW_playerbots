@@ -21,8 +21,8 @@ local function key(bot)
     return string.lower(bot or "")
 end
 
--- Profissões de coleta não têm receitas.
-local GATHERING = { [182] = true, [186] = true, [393] = true, [356] = true }
+-- Profissões de coleta não têm receitas (Mineração tem: a fundição).
+local GATHERING = { [182] = true, [393] = true, [356] = true }
 
 -- Skill names come from the server in English; the locale translates them.
 function Prof.SkillName(s)

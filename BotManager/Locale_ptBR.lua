@@ -320,6 +320,7 @@ BG.Locale.ptBR = {
     ["the bot did not answer (is it within ~5 yards of the vendor?)"] = "o bot não respondeu (ele está a até ~5 metros do vendedor?)",
     ["the bot does not have enough money"] = "o bot não tem dinheiro suficiente",
     ["the bot does not know this recipe"] = "o bot não conhece essa receita",
+    ["the bot must be next to the required object (forge, anvil, fire)"] = "o bot precisa estar ao lado do objeto exigido (forja, bigorna, fogueira)",
     ["The bot has no materials for %s."] = "O bot não tem materiais para %s.",
     ["The bot has no professions."] = "O bot não tem profissões.",
     ["the bot is dead"] = "o bot está morto",

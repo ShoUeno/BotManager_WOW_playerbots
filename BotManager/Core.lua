@@ -2,7 +2,7 @@
 BotManager = BotManager or {}
 local BG = BotManager
 
-BG.version = "0.3.0"
+BG.version = "0.3.1"
 BG.CHAT_PREFIX = "|cff33ccff[Bot Manager]|r "
 
 -- ---------------------------------------------------------------------------
