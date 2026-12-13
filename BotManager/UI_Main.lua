@@ -227,6 +227,14 @@ local function groupMembers()
     return list
 end
 
+function UI.GroupNames()
+    local names = {}
+    for _, m in ipairs(groupMembers()) do
+        names[#names + 1] = m.name
+    end
+    return names
+end
+
 function UI.RefreshBotList()
     if not frame then
         return

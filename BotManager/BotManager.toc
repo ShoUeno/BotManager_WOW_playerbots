@@ -3,7 +3,7 @@
 ## Notes: Manage mod-playerbots bots (bags, talents, professions, spells, enchanting) through mod-multibot-bridge
 ## Notes-ptBR: Gerencia bots do mod-playerbots (bolsas, talentos, profiss?es, magias, encantamento) pelo mod-multibot-bridge
 ## Author: Ueno
-## Version: 0.3.1
+## Version: 0.3.2
 ## SavedVariables: BotManagerDB
 
 Core.lua

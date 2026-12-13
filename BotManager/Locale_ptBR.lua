@@ -10,6 +10,7 @@ BG.Locale.ptBR = {
     ["%d professions."] = "%d profissões.",
     ["%d recipes."] = "%d receitas.",
     ["%d spells, %d ignored"] = "%d magias, %d ignoradas",
+    ["%s: %d ignored spells restored."] = "%s: %d magias ignoradas restauradas.",
     ["%d spells."] = "%d magias.",
     ["%d withdrawals left today"] = "%d retiradas restantes hoje",
     ["%s bought %s x%d."] = "%s comprou %s x%d.",

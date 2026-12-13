@@ -20,6 +20,164 @@ local function rankNumber(rank)
     return tonumber(string.match(rank or "", "(%d+)")) or 0
 end
 
+-- ---------------------------------------------------------------------------
+-- Preferências salvas: o servidor perde a lista de ignoradas (logout,
+-- maintenance, reinício). O addon guarda em BotManagerDB e reaplica.
+-- ---------------------------------------------------------------------------
+local RESYNC = 120          -- segundos entre conferências dos bots com preferência
+local IGNORE_GAP = 0.3      -- bridge aceita 8 SPELLBOOK_IGNORE a cada 2 s
+Spells.synced = {}          -- bot -> GetTime() da última conferência
+Spells.syncing = {}
+
+local function saved(bot, create)
+    if not BotManagerDB then
+        return nil
+    end
+    BotManagerDB.ignoredSpells = BotManagerDB.ignoredSpells or {}
+    local realm = GetRealmName() or ""
+    local byRealm = BotManagerDB.ignoredSpells[realm]
+    if not byRealm and create then
+        byRealm = {}
+        BotManagerDB.ignoredSpells[realm] = byRealm
+    end
+    if not byRealm then
+        return nil
+    end
+    local t = byRealm[key(bot)]
+    if not t and create then
+        t = {}
+        byRealm[key(bot)] = t
+    end
+    return t
+end
+
+function Spells.SaveIgnored(bot, spellId, ignored)
+    if ignored then
+        saved(bot, true)[spellId] = GetSpellInfo(spellId) or true
+    else
+        local t = saved(bot)
+        if t then
+            t[spellId] = nil
+            -- liberar uma patente libera o nome todo (o bot compara pelo nome)
+            local spellName = GetSpellInfo(spellId)
+            for id, n in pairs(t) do
+                if spellName and (n == spellName or GetSpellInfo(id) == spellName) then
+                    t[id] = nil
+                end
+            end
+        end
+    end
+end
+
+function Spells.HasSaved(bot)
+    local t = saved(bot)
+    return t ~= nil and next(t) ~= nil
+end
+
+-- Diferença entre o que foi salvo e o que o servidor diz. Devolve a lista
+-- de spellIds a ignorar no bot.
+function Spells.Missing(bot, spells)
+    local t = saved(bot)
+    if not t or not next(t) then
+        return {}
+    end
+    local byId, byName, nameIgnored = {}, {}, {}
+    for _, s in ipairs(spells) do
+        byId[s.spellId] = s
+        local name = GetSpellInfo(s.spellId)
+        if name then
+            byName[name] = byName[name] or {}
+            table.insert(byName[name], s)
+            if s.ignored then
+                nameIgnored[name] = true
+            end
+        end
+    end
+    local todo, queued = {}, {}
+    for id, n in pairs(t) do
+        local name = type(n) == "string" and n or GetSpellInfo(id)
+        local s = byId[id]
+        if s then
+            if not s.ignored and not (name and nameIgnored[name]) and not queued[id] then
+                todo[#todo + 1] = id
+                queued[id] = true
+                if name then nameIgnored[name] = true end
+            end
+        elseif name and byName[name] and not nameIgnored[name] then
+            -- o bot trocou de patente: ignora a que ele tem
+            local other = byName[name][1].spellId
+            if not queued[other] then
+                todo[#todo + 1] = other
+                queued[other] = true
+            end
+            nameIgnored[name] = true
+        end
+    end
+    table.sort(todo)
+    return todo
+end
+
+-- Reaplica as ignoradas que o servidor perdeu.
+function Spells.Sync(bot, spells)
+    local todo = Spells.Missing(bot, spells)
+    Spells.synced[key(bot)] = GetTime()
+    if #todo == 0 or Spells.syncing[key(bot)] then
+        return
+    end
+    Spells.syncing[key(bot)] = true
+    local byId = {}
+    for _, s in ipairs(spells) do
+        byId[s.spellId] = s
+    end
+    local done, i = 0, 0
+    local function nextOne()
+        i = i + 1
+        local id = todo[i]
+        if not id then
+            Spells.syncing[key(bot)] = nil
+            if done > 0 then
+                BG.SetStatus(L("%s: %d ignored spells restored.", bot, done), "ok")
+            end
+            Spells.Draw()
+            return
+        end
+        BG.Comm.SetSpellIgnored(bot, id, "IGNORE", function(ok, _, ignored)
+            if ok and ignored then
+                done = done + 1
+                if byId[id] then
+                    byId[id].ignored = true
+                end
+            end
+            BG.After(IGNORE_GAP, nextOne)
+        end)
+    end
+    nextOne()
+end
+
+-- Confere em segundo plano os bots do grupo que têm preferência salva.
+function Spells.CheckGroup(force)
+    if not BG.Comm.connected or UnitAffectingCombat("player") then
+        return
+    end
+    local now = GetTime()
+    for _, bot in ipairs(BG.UI.GroupNames and BG.UI.GroupNames() or {}) do
+        local k = key(bot)
+        if Spells.HasSaved(bot) and not Spells.syncing[k]
+            and (force or not Spells.synced[k] or now - Spells.synced[k] >= RESYNC) then
+            Spells.synced[k] = now
+            BG.Comm.GetSpellbook(bot, function(spells, err)
+                if err then
+                    Spells.synced[k] = nil
+                    return
+                end
+                Spells.list[k] = spells
+                Spells.Sync(bot, spells)
+                Spells.Draw()
+            end)
+        end
+    end
+end
+
 function Spells.Refresh(bot, quiet)
     bot = bot or BG.selectedBot
     if not bot then
@@ -38,6 +196,7 @@ function Spells.Refresh(bot, quiet)
             BG.SetStatus(L("%d spells.", #spells), "ok")
         end
         Spells.Draw()
+        Spells.Sync(bot, spells)
     end)
 end
 
@@ -131,6 +290,7 @@ local function toggleIgnore(bot, item)
     BG.Comm.SetSpellIgnored(bot, item.spell.spellId, action, function(ok, reason, ignored)
         if ok then
             item.spell.ignored = ignored
+            Spells.SaveIgnored(bot, item.spell.spellId, ignored)
             BG.SetStatus(string.format("%s: %s.", item.name,
                 ignored and L("the bot will no longer use it on its own") or L("the bot uses it again")), "ok")
             Spells.Draw()
@@ -240,5 +400,36 @@ local function onShow(bot)
 end
 
 BG.On("BOT_SELECTED", function() Spells.Draw() end)
+
+-- Bot que sai do grupo (logout, maintenance) é conferido de novo ao voltar.
+local checkTimer
+local function scheduleCheck(delay, force)
+    BG.Cancel(checkTimer)
+    checkTimer = BG.After(delay, function()
+        checkTimer = nil
+        local present = {}
+        for _, bot in ipairs(BG.UI.GroupNames and BG.UI.GroupNames() or {}) do
+            present[key(bot)] = true
+        end
+        for k in pairs(Spells.synced) do
+            if not present[k] then
+                Spells.synced[k] = nil
+            end
+        end
+        Spells.CheckGroup(force)
+    end)
+end
+BG.On("BRIDGE_CONNECTED", function() scheduleCheck(3, true) end)
+BG.RegisterEvent("PARTY_MEMBERS_CHANGED", function() scheduleCheck(5) end)
+BG.RegisterEvent("RAID_ROSTER_UPDATE", function() scheduleCheck(5) end)
+local tick = CreateFrame("Frame")
+local elapsedSum = 0
+tick:SetScript("OnUpdate", function(_, elapsed)
+    elapsedSum = elapsedSum + elapsed
+    if elapsedSum >= 30 then
+        elapsedSum = 0
+        Spells.CheckGroup(false)
+    end
+end)
 
 UI.RegisterTab({ key = "spells", label = "Spells", create = create, onShow = onShow })

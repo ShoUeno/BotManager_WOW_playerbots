@@ -12,7 +12,7 @@ side by side.
 The interface is in **English** by default, with a **Portuguese (Brazil)** translation
 (Options → Language).
 
-> Version 0.3.1. Protocol taken from mod-multibot-bridge at commit `9f0e8ba`; every request used is
+> Version 0.3.2. Protocol taken from mod-multibot-bridge at commit `9f0e8ba`; every request used is
 > also present in the bridge build it is played with.
 > Every flow passes an offline simulation; in-game testing is ongoing. Please open an issue with the
 > error text (Swatter/BugSack) if something breaks.
@@ -220,6 +220,10 @@ The bot's spellbook (profession spells are not listed).
 - **Click** a spell: the bot casts it. The status line says on whom.
 - **Right-click**: **ignore** the spell (the bot stops using it on its own in combat) or allow it again.
   Ignored spells are grey.
+- The server forgets ignored spells when the bot logs out, after `maintenance` or a server restart.
+  The addon keeps your choices (per realm and bot, in `BotManagerDB`) and puts them back on its own:
+  when the bridge connects, when a bot joins the group, every 2 minutes, and whenever you open the
+  Spells tab. If the bot learns a new rank, the new rank is ignored too. Right-click again to stop.
 - Search, **highest rank only** (on by default) and **ignored only** filters.
 
 ### NPC (trainers and vendors)
